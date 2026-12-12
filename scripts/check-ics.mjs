@@ -41,17 +41,36 @@ const bytes = (texto) => Buffer.byteLength(texto, "utf8");
 /** Deshace el plegado: una línea que empieza con espacio continúa a la anterior. */
 const desplegar = (ics) => ics.replace(/\r\n[ \t]/g, "");
 
-// Fechas de prueba (texto local "YYYY-MM-DD"): cada día de la semana, fin de mes,
-// fin de año y 29 de febrero. Hoy (2026-12-12) es sábado.
+// Ayudas de fecha PROPIAS de este script (a propósito no usan src/dates.ts): calculan
+// con UTC puro, así que no dependen de la zona horaria ni del código que se está revisando.
+const diaSemana = (fecha) => new Date(`${fecha}T00:00:00Z`).getUTCDay(); // 0 = domingo ... 6 = sábado
+const sumarDias = (fecha, n) => {
+  const d = new Date(`${fecha}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10); // aquí toISOString es correcto: la fecha ya está en UTC
+};
+const esDomingoAJueves = (fecha) => diaSemana(fecha) <= 4;
+/** El primer día de domingo a jueves que sea hoy o posterior (lo que debe pedir la spec). */
+const inicioEsperado = (hoy) => {
+  let d = hoy;
+  while (!esDomingoAJueves(d)) d = sumarDias(d, 1);
+  return d;
+};
+const compacto = (fecha) => fecha.replace(/-/g, "");
+const NOMBRES = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+// Fechas de prueba (texto local "YYYY-MM-DD"): 14 días seguidos, así que cae cada día de la
+// semana dos veces (viernes y sábado incluidos), más fines de mes, de año y año bisiesto.
+// Hoy (2026-12-12) es sábado: justo el caso que falló en el celular.
 const FECHAS = [
-  "2026-12-12", // sábado
-  "2026-12-13", // domingo
-  "2026-12-14", // lunes
-  "2026-12-17", // jueves
-  "2026-12-18", // viernes
-  "2026-12-31", // fin de año
-  "2027-01-01", // año nuevo
-  "2028-02-29", // año bisiesto
+  ...Array.from({ length: 14 }, (_, i) => sumarDias("2026-12-07", i)), // lunes 7 dic ... domingo 20 dic
+  "2026-12-31", // jueves, fin de año
+  "2027-01-01", // viernes: salta al domingo 3 de enero (cruza el año)
+  "2027-01-02", // sábado: salta al domingo 3 de enero
+  "2028-02-25", // viernes
+  "2028-02-26", // sábado
+  "2028-02-29", // martes, año bisiesto
+  "2028-03-03", // viernes: salta al domingo 5 de marzo
 ];
 
 for (const hoy of FECHAS) {
@@ -110,14 +129,32 @@ for (const hoy of FECHAS) {
     assert.equal(lineasLogicas.filter((l) => l.startsWith("UID:")).length, 1);
   });
 
-  prueba("DTSTART = hoy a las 19:00, hora flotante (sin zona ni Z)", () => {
-    assert.ok(lineasLogicas.includes(`DTSTART:${diaCompacto}T190000`));
+  const esperado = inicioEsperado(hoy);
+  const nombreDia = `${NOMBRES[diaSemana(hoy)]} → ${NOMBRES[diaSemana(esperado)]} ${esperado}`;
+
+  prueba(`DTSTART cae en domingo a jueves a las 19:00 y no es anterior a hoy (${nombreDia})`, () => {
+    const linea = lineasLogicas.find((l) => l.startsWith("DTSTART"));
+    const m = /^DTSTART:(\d{4})(\d{2})(\d{2})T190000$/.exec(linea ?? "");
+    assert.ok(m, `DTSTART mal formado: ${linea}`);
+    const inicio = `${m[1]}-${m[2]}-${m[3]}`;
+    assert.ok(esDomingoAJueves(inicio), `DTSTART cae en ${NOMBRES[diaSemana(inicio)]} (${inicio}): el evento solo se repite de domingo a jueves`);
+    assert.ok(inicio >= hoy, `DTSTART (${inicio}) es anterior a hoy (${hoy})`);
+    assert.equal(inicio, esperado, "no es el PRIMER día de domingo a jueves desde hoy");
+    if (esDomingoAJueves(hoy)) assert.equal(inicio, hoy, "si hoy es domingo a jueves, empieza hoy mismo");
+  });
+
+  prueba("DTSTART es hora flotante (sin zona ni Z)", () => {
     assert.ok(!lineasLogicas.some((l) => l.startsWith("DTSTART;")), "DTSTART no debe llevar TZID ni parámetros");
     assert.ok(!/DTSTART:.*Z$/m.test(logico), "DTSTART no debe terminar en Z (UTC)");
   });
 
-  prueba("DTEND = 15 minutos después (19:15 del mismo día)", () => {
-    assert.ok(lineasLogicas.includes(`DTEND:${diaCompacto}T191500`));
+  prueba("DTEND = 15 minutos después, el mismo día que DTSTART (19:15)", () => {
+    assert.ok(lineasLogicas.includes(`DTEND:${compacto(esperado)}T191500`));
+  });
+
+  prueba("Google Calendar usa el mismo día de inicio (dates=...)", () => {
+    const dates = new URL(buildGoogleCalendarUrl(hoy)).searchParams.get("dates");
+    assert.equal(dates, `${compacto(esperado)}T190000/${compacto(esperado)}T191500`);
   });
 
   prueba("DTSTAMP en formato UTC válido", () => {
@@ -153,7 +190,8 @@ for (const hoy of FECHAS) {
 console.log("\nCasos especiales");
 
 prueba("la fecha cambia el resultado solo en las líneas de fecha", () => {
-  const a = desplegar(buildReminderIcs("2026-12-12")).replace(/20261212/g, "XXXXXXXX");
+  // Un lunes y un jueves: empiezan el mismo día, así que cambian solo las fechas.
+  const a = desplegar(buildReminderIcs("2026-12-14")).replace(/20261214/g, "XXXXXXXX");
   const b = desplegar(buildReminderIcs("2027-03-04")).replace(/20270304/g, "XXXXXXXX");
   assert.equal(a, b);
 });
@@ -178,6 +216,36 @@ prueba("el resultado no depende de la zona horaria del computador", () => {
   assert.equal(resultados.size, 1);
 });
 
+prueba("viernes y sábado empiezan el domingo siguiente (casos explícitos)", () => {
+  const casos = [
+    ["2026-12-11", "20261213"], // viernes
+    ["2026-12-12", "20261213"], // sábado (el caso del celular)
+    ["2027-01-01", "20270103"], // viernes, cruza el año
+    ["2028-03-03", "20280305"], // viernes, cruza el mes
+  ];
+  for (const [hoy, inicio] of casos) {
+    assert.ok(desplegar(buildReminderIcs(hoy)).includes(`\r\nDTSTART:${inicio}T190000\r\n`), `hoy=${hoy} debía empezar ${inicio}`);
+    assert.ok(buildGoogleCalendarUrl(hoy).includes(`dates=${inicio}T190000`), `Google: hoy=${hoy} debía empezar ${inicio}`);
+  }
+});
+
+prueba("barrido: cada día de 2026 a 2030 empieza en domingo a jueves, no antes de hoy y lo más pronto posible", () => {
+  let dias = 0;
+  for (let hoy = "2026-01-01"; hoy <= "2030-12-31"; hoy = sumarDias(hoy, 1)) {
+    const inicio = /\nDTSTART:(\d{4})(\d{2})(\d{2})T190000\r/.exec(desplegar(buildReminderIcs(hoy)));
+    assert.ok(inicio, `sin DTSTART para hoy=${hoy}`);
+    const dia = `${inicio[1]}-${inicio[2]}-${inicio[3]}`;
+    assert.ok(esDomingoAJueves(dia), `hoy=${hoy}: DTSTART cae en ${NOMBRES[diaSemana(dia)]}`);
+    assert.ok(dia >= hoy, `hoy=${hoy}: DTSTART ${dia} es anterior a hoy`);
+    assert.ok(dia <= sumarDias(hoy, 2), `hoy=${hoy}: DTSTART ${dia} se atrasa más de 2 días`);
+    assert.equal(dia, inicioEsperado(hoy));
+    const g = new URL(buildGoogleCalendarUrl(hoy)).searchParams.get("dates");
+    assert.equal(g, `${compacto(dia)}T190000/${compacto(dia)}T191500`, `Google distinto para hoy=${hoy}`);
+    dias++;
+  }
+  assert.equal(dias, 1826);
+});
+
 console.log("\nEnlace de Google Calendar");
 {
   const url = new URL(buildGoogleCalendarUrl("2026-12-12"));
@@ -192,7 +260,8 @@ console.log("\nEnlace de Google Calendar");
       url.searchParams.get("details"),
       "Abre Ya Anoté y revisa tu checklist de mañana. https://ya-anote.vercel.app",
     );
-    assert.equal(url.searchParams.get("dates"), "20261212T190000/20261212T191500");
+    // Hoy es sábado: el evento empieza el domingo 13.
+    assert.equal(url.searchParams.get("dates"), "20261213T190000/20261213T191500");
     assert.equal(url.searchParams.get("recur"), "RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH");
     assert.equal(url.searchParams.get("ctz"), "America/Santiago");
   });

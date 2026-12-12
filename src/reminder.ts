@@ -16,7 +16,7 @@
 
 // Con extensión ".ts" a propósito: así Node puede importar este archivo
 // directamente en el script de revisión (Vite y tsc también lo aceptan).
-import { isDateString } from "./dates.ts";
+import { addDays, isDateString, weekday } from "./dates.ts";
 
 export const ICS_FILENAME = "ya-anote-recordatorio.ics";
 
@@ -41,12 +41,29 @@ const FIN = "191500"; // 15 minutos después
 // Pequeñas ayudas para escribir .ics (formato iCalendar, RFC 5545)
 // ---------------------------------------------------------------------------
 
-/** "2026-12-12" -> "20261212". */
-function diaCompacto(hoy: string): string {
-  if (!isDateString(hoy)) {
-    throw new Error(`Fecha inválida para el recordatorio: ${String(hoy)}`);
+/** "2026-12-14" -> "20261214". Rechaza fechas que no existen. */
+function diaCompacto(fecha: string): string {
+  if (!isDateString(fecha)) {
+    throw new Error(`Fecha inválida para el recordatorio: ${String(fecha)}`);
   }
-  return hoy.replace(/-/g, "");
+  return fecha.replace(/-/g, "");
+}
+
+/**
+ * El primer día de domingo a jueves que sea hoy o posterior: ahí empieza el evento.
+ * Si hoy es viernes o sábado, es el domingo siguiente.
+ *
+ * Por qué: el evento solo se repite de domingo a jueves. Si empezara un sábado,
+ * el calendario crearía un evento suelto ese día (la norma deja indefinido qué pasa
+ * cuando DTSTART no coincide con la regla de repetición).
+ *
+ * `weekday` de dates.ts da 0 = domingo ... 6 = sábado, así que domingo a jueves es 0–4.
+ */
+export function firstReminderDay(hoy: string): string {
+  diaCompacto(hoy); // valida la fecha
+  let dia = hoy;
+  while (weekday(dia) > 4) dia = addDays(dia, 1); // 5 = viernes, 6 = sábado
+  return dia;
 }
 
 /** En los textos del .ics hay que escapar \ ; , y los saltos de línea. */
@@ -95,13 +112,15 @@ function plegarLinea(linea: string): string {
  * Arma el contenido del archivo .ics. Es una función PURA: con la misma `hoy`
  * siempre devuelve exactamente el mismo texto (no mira la hora del reloj).
  *
- * - DTSTART usa la fecha de hoy y las 19:00 como hora FLOTANTE (sin zona
- *   horaria), para que sea las 19:00 en el calendario de cada persona.
+ * - DTSTART usa el primer día de domingo a jueves que sea hoy o posterior (ver
+ *   firstReminderDay) a las 19:00, como hora FLOTANTE (sin zona horaria), para
+ *   que sea las 19:00 en el calendario de cada persona.
  * - DTSTAMP es el único dato que la norma pide en UTC. Lo derivamos de `hoy`
  *   (a medianoche UTC) en vez de leer el reloj, para mantener la función pura.
  */
 export function buildReminderIcs(hoy: string): string {
-  const dia = diaCompacto(hoy);
+  const stamp = diaCompacto(hoy);
+  const dia = diaCompacto(firstReminderDay(hoy));
 
   const lineas = [
     "BEGIN:VCALENDAR",
@@ -110,7 +129,7 @@ export function buildReminderIcs(hoy: string): string {
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
     `UID:${UID}`,
-    `DTSTAMP:${dia}T000000Z`,
+    `DTSTAMP:${stamp}T000000Z`,
     `DTSTART:${dia}T${INICIO}`,
     `DTEND:${dia}T${FIN}`,
     `RRULE:${RRULE}`,
@@ -155,11 +174,12 @@ export function downloadIcs(hoy: string): void {
 
 /**
  * Abre la pantalla "crear evento" de Google Calendar con todo prellenado:
- * título, detalle, hora de hoy a las 19:00 y repetición de domingo a jueves.
+ * título, detalle, primera noche (ver firstReminderDay) a las 19:00 y repetición
+ * de domingo a jueves.
  * Aquí sí va la zona horaria (ctz) porque este enlace no usa hora flotante.
  */
 export function buildGoogleCalendarUrl(hoy: string): string {
-  const dia = diaCompacto(hoy);
+  const dia = diaCompacto(firstReminderDay(hoy));
   const params: [string, string][] = [
     ["action", "TEMPLATE"],
     ["text", TITULO],
