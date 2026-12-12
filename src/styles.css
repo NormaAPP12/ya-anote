@@ -1,0 +1,70 @@
+/* Colores y medidas de Ya Anoté. Cambiar aquí cambia toda la app. */
+:root {
+  --yellow: #ffd84d;
+  --navy: #1b1f3b;
+  --cream: #fff8e7;
+  --paper: #ffffff;
+  --muted: #6b6f8a;
+  --line: #eadfc2;
+  --ok: #2e9e6b;
+  --danger: #d64545;
+  --radius: 18px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Nunito", ui-rounded, system-ui, -apple-system, sans-serif;
+  background: var(--cream);
+  color: var(--navy);
+  min-height: 100dvh;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  gap: 4px;
+}
+
+.logo {
+  width: 88px;
+  height: 88px;
+  border-radius: 24px;
+  background: var(--yellow);
+  display: grid;
+  place-items: center;
+  font-size: 52px;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 2.4rem;
+  font-weight: 800;
+}
+
+.tagline {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.soon {
+  margin-top: 24px;
+  color: var(--muted);
+}
