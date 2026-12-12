@@ -59,7 +59,7 @@ interface Task {
 ## Capas (se construyen en orden; cada una debe funcionar sin romper las anteriores)
 - [x] **Capa 0:** link público funcionando.
 - [x] **Capa 1:** Agregar + Mañana con checklist, datos en el celular. Spec en `docs/capa-1.md`.
-- [ ] **Capa 2:** recordatorio de las 19:00. Intento de notificación push (tope de tiempo: hoy 18:30) y, como respaldo y segundo botón, alarma en el calendario del celular (archivo `.ics`).
+- [ ] **Capa 2:** recordatorio de las 19:00. Spec en `docs/capa-2.md`. **2A** (primero): alarma en el calendario del celular (`.ics`), garantizada. **2B** (después, tope hoy 18:30): notificación push; solo se empieza cuando el autor lo apruebe.
 - [ ] **Capa 3:** anotar una línea de texto y que la IA la ordene (ramo, qué, tipo, fecha).
 - [ ] **Capa 4:** foto de pizarra o cuaderno → tarjetas.
 - [ ] **Capa 5:** pulido, README final y video.
