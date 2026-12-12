@@ -1,7 +1,7 @@
 // Pantalla "Agregar": formulario corto para anotar lo que piden.
 
 import { useState, type FormEvent } from "react";
-import { dayName } from "../dates";
+import { dayName, formatLong } from "../dates";
 import { TYPE_LABEL, TYPES, type Task, type TaskType } from "../types";
 
 // Ramos sugeridos. Además se suman los que la persona ya usó antes.
@@ -151,6 +151,10 @@ export default function AddScreen({ tasks, hoy, objetivo, onSave }: Props) {
               onChange={(e) => setFechaElegida(e.target.value || null)}
             />
           </div>
+          {/* Confirma en palabras la fecha elegida; se actualiza sola al cambiarla. */}
+          <p className="due-note" aria-live="polite">
+            Se anotará para el {formatLong(due)}
+          </p>
         </fieldset>
 
         <button type="submit" className="btn btn--primary btn--big">
