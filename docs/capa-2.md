@@ -11,15 +11,14 @@ Se hace en dos etapas. La **2A** es el recordatorio garantizado y se hace primer
 No necesita servidor ni base de datos. Funciona en iPhone y Android.
 
 ### Interfaz
-Una tarjeta **"Recordatorio de las 19:00"** en la pantalla "Mañana", visible siempre y bien destacada (debajo del título y el contador, antes de las tarjetas por ramo; en el estado vacío, debajo de los botones). Texto breve: "Te avisamos la noche anterior para que revises tu mochila." Tiene hasta tres botones:
+Una tarjeta **"Recordatorio de las 19:00"** en la pantalla "Mañana", visible siempre y bien destacada (debajo del título y el contador, antes de las tarjetas por ramo; en el estado vacío, debajo de los botones). Texto breve: "Te avisamos la noche anterior para que revises tu mochila." Tiene dos botones:
 
-1. **"Agregar al calendario"** (siempre): descarga el archivo `ya-anote-recordatorio.ics`.
-2. **"Abrir en Google Calendar"** (siempre): enlace a la pantalla de crear evento de Google Calendar con todo prellenado (`https://calendar.google.com/calendar/render?action=TEMPLATE&text=…&details=…&dates=…&recur=RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH&ctz=America/Santiago`).
-3. **"Crear alarma del reloj"** (solo si el navegador es Android): enlace `intent:` para la alarma del reloj a las 19:00. Es experimental; ver más abajo.
+1. **"Agregar al calendario"**: descarga el archivo `ya-anote-recordatorio.ics`.
+2. **"Abrir en Google Calendar"**: enlace a la pantalla de crear evento de Google Calendar con todo prellenado (`https://calendar.google.com/calendar/render?action=TEMPLATE&text=…&details=…&dates=…&recur=RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH&ctz=America/Santiago`).
 
-Después de tocar un botón, la tarjeta se compacta y muestra un texto suave, y recuerda en `localStorage` (clave `yaanote.recordatorio`) que ya se ofreció, para mostrar la versión compacta en las visitas siguientes. No se puede saber si la persona guardó el evento, así que el texto no debe afirmarlo. El texto depende del botón:
-- **"Agregar al calendario" o "Abrir en Google Calendar":** "Revisa que el aviso quede 'a la hora del evento' (19:00). Si tu calendario avisa antes, cámbialo ahí." Motivo: algunos calendarios (Google Calendar en la prueba en Android) ignoran la alarma del `.ics` y ponen su aviso por defecto ("30 minutos antes"). Eso no se puede forzar desde el archivo.
-- **"Crear alarma del reloj":** "Si lo agregaste, listo ✓. Revisa que quedó a las 19:00".
+Se probó un tercer botón, "Crear alarma del reloj" (enlace `intent:` de Android), en un Android real y no funcionó (no abre el Reloj ni crea la alarma); se quitó.
+
+Después de tocar un botón, la tarjeta se compacta y muestra un texto suave, y recuerda en `localStorage` (clave `yaanote.recordatorio`) que ya se ofreció, para mostrar la versión compacta en las visitas siguientes. No se puede saber si la persona guardó el evento, así que el texto no debe afirmarlo. El texto, con cualquiera de los dos botones, es: "Revisa que el aviso quede 'a la hora del evento' (19:00). Si tu calendario avisa antes, cámbialo ahí." Motivo: algunos calendarios (Google Calendar en la prueba en Android) ignoran la alarma del `.ics` y ponen su aviso por defecto ("30 minutos antes"). Eso no se puede forzar desde el archivo.
 
 La tarjeta con el texto no debe empujar la primera tarea fuera de la pantalla a 360×640; por eso, al tocar un botón se compacta (queda el título, el texto y un botón "Ver opciones").
 
@@ -34,14 +33,6 @@ La tarjeta con el texto no debe empujar la primera tarea fuera de la pantalla a 
 - Una alarma `VALARM` con `ACTION:DISPLAY` y `TRIGGER:PT0M` (pide que suene a la hora exacta; no todos los calendarios la respetan, ver el texto de la tarjeta).
 - Saltos de línea `\r\n`, `DTSTAMP`, `PRODID` y líneas de más de 75 caracteres plegadas, como pide la norma (RFC 5545).
 - Se descarga con un `Blob` de tipo `text/calendar;charset=utf-8` y un `<a download>`.
-
-### Alarma del reloj en Android (experimental)
-Un enlace con esta forma, que abre el reloj con una alarma a las 19:00 y el mensaje ya escrito:
-
-```
-intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=19;i.android.intent.extra.alarm.MINUTES=0;S.android.intent.extra.alarm.MESSAGE=Revisa%20tu%20mochila%20de%20ma%C3%B1ana;B.android.intent.extra.alarm.SKIP_UI=false;end
-```
-Crea una alarma única; la persona puede dejarla repetida desde el reloj. Solo se muestra si `navigator.userAgent` contiene "Android". Si en la prueba en el celular no funciona, se quita el botón y se anota en "qué falta".
 
 ### Criterios para dar la 2A por terminada
 - [ ] El `.ics` se genera sin errores y pasa una revisión básica (líneas, `\r\n`, `UID`, `RRULE`, y que `DTSTART` caiga siempre de domingo a jueves y no antes de hoy, con fechas de todos los días de la semana). Un pequeño script de Node que lo genere y compruebe estas cosas, en `scripts/check-ics.mjs`, sin dependencias nuevas.

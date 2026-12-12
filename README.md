@@ -31,7 +31,7 @@ npm run check:ics  # revisa que el archivo .ics del recordatorio esté bien arma
 | `src/types.ts` | Define qué es una tarea (ramo, qué piden, tipo, fecha, si está hecha). |
 | `src/dates.ts` | Todo lo de fechas: hoy, mañana, el próximo día de clases (lunes si mañana es fin de semana) y fechas en español. |
 | `src/storage.ts` | Lee y guarda en el celular (`localStorage`) sin romperse si algo falla: las tareas (clave `yaanote.v1`) y si ya se ofreció el recordatorio (clave `yaanote.recordatorio`). |
-| `src/reminder.ts` | Arma el recordatorio de las 19:00: el archivo `.ics` (`buildReminderIcs`: evento de domingo a jueves a las 19:00, que empieza el primer domingo-jueves desde hoy, con alarma), el enlace de Google Calendar y el de la alarma del reloj de Android. |
+| `src/reminder.ts` | Arma el recordatorio de las 19:00: el archivo `.ics` (`buildReminderIcs`: evento de domingo a jueves a las 19:00, que empieza el primer domingo-jueves desde hoy, con alarma) y el enlace de Google Calendar. |
 | `src/examples.ts` | Las 4 tareas inventadas del botón "Probar con ejemplos". |
 | `src/components/BottomNav.tsx` | Barra de abajo con las pestañas Mañana y Agregar. |
 | `src/components/TomorrowScreen.tsx` | Pantalla "Mañana": checklist por ramo, contador, tarjeta del recordatorio, "Más adelante" y "Pendiente de antes". |
@@ -49,4 +49,4 @@ Está pensada para usarse **antes o después de la jornada**, no en clases. Anot
 
 ## Estado
 
-En construcción. Capa 1 (anotar + checklist de mañana) lista. Capa 2A (recordatorio de las 19:00 en el calendario del celular) construida y probada una vez en un Android real, que mostró dos problemas ya corregidos (evento suelto el sábado y aviso "30 minutos antes" de Google Calendar); falta repetir la prueba. Lo que falta se listará aquí al final.
+En construcción. Capa 1 (anotar + checklist de mañana) lista. Capa 2A (recordatorio de las 19:00 en el calendario del celular) construida y probada en un Android real, que mostró tres problemas ya corregidos (evento suelto el sábado, aviso "30 minutos antes" de Google Calendar y un botón de alarma del reloj que no funcionaba, que se quitó); falta repetir la prueba. Lo que falta se listará aquí al final.
