@@ -54,7 +54,7 @@ export default function TomorrowScreen({ tasks, hoy, objetivo, onToggle, onDelet
       {pendientes.length > 0 && (
         <div className="alert" role="region" aria-label="Pendiente de antes">
           <h2 className="alert__title">⚠️ Pendiente de antes</h2>
-          <p className="alert__text">Esto ya pasó y no lo marcaste. ¡No lo pierdas!</p>
+          <p className="alert__text">De hoy o de días anteriores y sin marcar. ¡No lo pierdas!</p>
           <ul className="list">
             {pendientes.map((t) => (
               <TaskItem key={t.id} task={t} onToggle={onToggle} onDelete={onDelete} showDate showSubject />
