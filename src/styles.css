@@ -510,7 +510,8 @@ a.btn {
   line-height: 1.35;
 }
 
-/* Versión compacta (visitas siguientes): una sola fila. */
+/* Versión compacta (visitas siguientes y justo después de tocar un botón).
+   El título y "Ver opciones" van en una fila si caben; el texto de aviso ocupa todo el ancho. */
 .reminder--compact {
   display: flex;
   flex-wrap: wrap;
@@ -520,7 +521,14 @@ a.btn {
   padding: 8px 12px;
 }
 
+.reminder--compact .reminder__done {
+  order: 2; /* entre el título y el botón */
+  flex: 1 1 100%;
+  margin: 0;
+}
+
 .reminder--compact .btn-small {
+  order: 3;
   background: var(--paper);
   border-color: var(--navy);
 }
