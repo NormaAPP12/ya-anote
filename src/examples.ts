@@ -14,6 +14,9 @@ export function buildExamples(hoy: string): Task[] {
   // para que el ejemplo sea un día de clases de verdad.
   let en3 = addDays(hoy, 3);
   if (isWeekend(en3)) en3 = nextSchoolDay(en3);
+  // Siempre al menos un día de clases después de "mañana" (por ejemplo el viernes,
+  // cuando "mañana" es el lunes y en 3 días también), para que "Más adelante" muestre algo.
+  if (en3 <= manana) en3 = nextSchoolDay(manana);
 
   const ahora = new Date().toISOString();
   const base = [
