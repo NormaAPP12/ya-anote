@@ -19,7 +19,7 @@ try {
   console.error(error);
   process.exit(1);
 }
-const { buildReminderIcs, buildGoogleCalendarUrl, buildAndroidAlarmUrl } = reminder;
+const { buildReminderIcs, buildGoogleCalendarUrl } = reminder;
 
 let pruebas = 0;
 let fallas = 0;
@@ -267,27 +267,6 @@ console.log("\nEnlace de Google Calendar");
   });
   prueba("no quedan espacios ni letras sueltas sin codificar", () => {
     assert.equal(/[\s"<>]/.test(buildGoogleCalendarUrl("2026-12-12")), false);
-  });
-}
-
-console.log("\nEnlace de alarma del reloj (Android)");
-{
-  const intent = buildAndroidAlarmUrl();
-
-  prueba("es exactamente el enlace intent: de la spec", () => {
-    assert.equal(
-      intent,
-      "intent:#Intent;action=android.intent.action.SET_ALARM;" +
-        "i.android.intent.extra.alarm.HOUR=19;i.android.intent.extra.alarm.MINUTES=0;" +
-        "S.android.intent.extra.alarm.MESSAGE=Revisa%20tu%20mochila%20de%20ma%C3%B1ana;" +
-        "B.android.intent.extra.alarm.SKIP_UI=false;end",
-    );
-  });
-  prueba("hora 19 y minutos 0, con mensaje legible al decodificar", () => {
-    assert.ok(intent.includes("alarm.HOUR=19;"));
-    assert.ok(intent.includes("alarm.MINUTES=0;"));
-    const mensaje = /MESSAGE=([^;]*);/.exec(intent)?.[1];
-    assert.equal(decodeURIComponent(mensaje), "Revisa tu mochila de mañana");
   });
 }
 

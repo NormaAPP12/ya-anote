@@ -486,17 +486,9 @@ a.btn {
   padding: 4px 8px;
 }
 
-/* Fila de botones secundarios: si son dos (Android), quedan lado a lado. */
-.reminder__row {
-  display: flex;
-  gap: 8px;
-}
-
-.reminder__row .btn {
-  flex: 1;
-  min-width: 0;
+/* El último botón de la tarjeta no necesita espacio de más abajo. */
+.reminder .btn--ghost {
   margin-bottom: 0;
-  font-size: 0.95rem;
 }
 
 .reminder__done {

@@ -3,10 +3,9 @@
 // Idea: en vez de que la app tenga que avisar (eso necesita servidor), le
 // pedimos al CALENDARIO del celular que avise. Creamos un evento que se repite
 // de domingo a jueves a las 19:00 (la noche antes de cada día de clases) con una
-// alarma a esa hora. Este archivo arma los tres "ingredientes":
+// alarma a esa hora. Este archivo arma los dos "ingredientes":
 //   1. el archivo .ics (funciona en iPhone y Android),
-//   2. el enlace para crear el evento en Google Calendar,
-//   3. el enlace para crear una alarma en el reloj de Android (experimental).
+//   2. el enlace para crear el evento en Google Calendar.
 //
 // Nada aquí toca el DOM al cargarse, así el script `scripts/check-ics.mjs`
 // puede importar este archivo desde Node para revisar el .ics.
@@ -28,7 +27,7 @@ const UID = "recordatorio-mochila@ya-anote";
 
 const TITULO = "🎒 Revisa tu mochila de mañana";
 const DESCRIPCION = `Abre Ya Anoté y revisa tu checklist de mañana. ${APP_URL}`;
-// Texto corto que muestra la alarma al sonar (y la alarma del reloj de Android).
+// Texto corto que muestra la alarma al sonar.
 const MENSAJE_ALARMA = "Revisa tu mochila de mañana";
 
 // Se repite cada semana de domingo a jueves: la noche antes de cada día de clases.
@@ -190,29 +189,4 @@ export function buildGoogleCalendarUrl(hoy: string): string {
   ];
   const query = params.map(([clave, valor]) => `${clave}=${encodeURIComponent(valor)}`).join("&");
   return `https://calendar.google.com/calendar/render?${query}`;
-}
-
-// ---------------------------------------------------------------------------
-// 3. Alarma del reloj de Android (experimental)
-// ---------------------------------------------------------------------------
-
-/**
- * Enlace "intent:" que abre la app Reloj de Android con una alarma a las 19:00
- * y el mensaje ya escrito. Crea una alarma única; la persona puede dejarla
- * repetida desde el reloj. Solo funciona en Android (Chrome y similares).
- */
-export function buildAndroidAlarmUrl(): string {
-  const mensaje = encodeURIComponent(MENSAJE_ALARMA);
-  return (
-    "intent:#Intent;action=android.intent.action.SET_ALARM;" +
-    "i.android.intent.extra.alarm.HOUR=19;" +
-    "i.android.intent.extra.alarm.MINUTES=0;" +
-    `S.android.intent.extra.alarm.MESSAGE=${mensaje};` +
-    "B.android.intent.extra.alarm.SKIP_UI=false;end"
-  );
-}
-
-/** ¿Es un navegador de Android? Solo ahí se muestra el botón de la alarma del reloj. */
-export function isAndroid(): boolean {
-  return typeof navigator !== "undefined" && navigator.userAgent.includes("Android");
 }
