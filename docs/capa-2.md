@@ -17,17 +17,21 @@ Una tarjeta **"Recordatorio de las 19:00"** en la pantalla "Mañana", visible si
 2. **"Abrir en Google Calendar"** (siempre): enlace a la pantalla de crear evento de Google Calendar con todo prellenado (`https://calendar.google.com/calendar/render?action=TEMPLATE&text=…&details=…&dates=…&recur=RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH&ctz=America/Santiago`).
 3. **"Crear alarma del reloj"** (solo si el navegador es Android): enlace `intent:` para la alarma del reloj a las 19:00. Es experimental; ver más abajo.
 
-Después de tocar un botón, la tarjeta muestra un texto suave "Si lo agregaste, listo ✓. Revisa que quedó a las 19:00" y recuerda en `localStorage` (clave `yaanote.recordatorio`) que ya se ofreció, para mostrar la versión compacta en las visitas siguientes. No se puede saber si la persona guardó el evento, así que el texto no debe afirmarlo.
+Después de tocar un botón, la tarjeta se compacta y muestra un texto suave, y recuerda en `localStorage` (clave `yaanote.recordatorio`) que ya se ofreció, para mostrar la versión compacta en las visitas siguientes. No se puede saber si la persona guardó el evento, así que el texto no debe afirmarlo. El texto depende del botón:
+- **"Agregar al calendario" o "Abrir en Google Calendar":** "Revisa que el aviso quede 'a la hora del evento' (19:00). Si tu calendario avisa antes, cámbialo ahí." Motivo: algunos calendarios (Google Calendar en la prueba en Android) ignoran la alarma del `.ics` y ponen su aviso por defecto ("30 minutos antes"). Eso no se puede forzar desde el archivo.
+- **"Crear alarma del reloj":** "Si lo agregaste, listo ✓. Revisa que quedó a las 19:00".
+
+La tarjeta con el texto no debe empujar la primera tarea fuera de la pantalla a 360×640; por eso, al tocar un botón se compacta (queda el título, el texto y un botón "Ver opciones").
 
 ### Archivo `.ics` (función pura `buildReminderIcs(hoy: string): string` en `src/reminder.ts`)
 - Un solo evento que se repite **de domingo a jueves a las 19:00** (la noche antes de cada día de clases).
-- Hora **flotante** (sin zona horaria): `DTSTART:YYYYMMDDT190000`, para que sea las 19:00 en el calendario de cada persona. `DTSTART` usa la fecha de hoy (local); `DTEND` es 15 minutos después.
+- Hora **flotante** (sin zona horaria): `DTSTART:YYYYMMDDT190000`, para que sea las 19:00 en el calendario de cada persona. `DTSTART` usa el **primer día de domingo a jueves que sea hoy o posterior** (si hoy es viernes o sábado, el domingo siguiente), calculado con la fecha local; `DTEND` es 15 minutos después, el mismo día. Si empezara un viernes o sábado, el calendario crearía un evento suelto ese día, porque `DTSTART` no coincide con la regla de repetición (se vio en la prueba en un celular Android). El enlace de Google Calendar (`dates=…`) usa el mismo día.
 - `RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH`
 - `UID` **fijo** (`recordatorio-mochila@ya-anote`), para que si la persona lo importa dos veces se actualice y no se duplique.
 - `SUMMARY:🎒 Revisa tu mochila de mañana`
 - `DESCRIPTION:Abre Ya Anoté y revisa tu checklist de mañana. https://ya-anote.vercel.app`
 - `URL:https://ya-anote.vercel.app`
-- Una alarma `VALARM` con `ACTION:DISPLAY` y `TRIGGER:PT0M` (suena a la hora exacta).
+- Una alarma `VALARM` con `ACTION:DISPLAY` y `TRIGGER:PT0M` (pide que suene a la hora exacta; no todos los calendarios la respetan, ver el texto de la tarjeta).
 - Saltos de línea `\r\n`, `DTSTAMP`, `PRODID` y líneas de más de 75 caracteres plegadas, como pide la norma (RFC 5545).
 - Se descarga con un `Blob` de tipo `text/calendar;charset=utf-8` y un `<a download>`.
 
@@ -40,8 +44,8 @@ intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.ala
 Crea una alarma única; la persona puede dejarla repetida desde el reloj. Solo se muestra si `navigator.userAgent` contiene "Android". Si en la prueba en el celular no funciona, se quita el botón y se anota en "qué falta".
 
 ### Criterios para dar la 2A por terminada
-- [ ] El `.ics` se genera sin errores y pasa una revisión básica (líneas, `\r\n`, `UID`, `RRULE`). Un pequeño script de Node que lo genere y compruebe estas cosas, en `scripts/check-ics.mjs`, sin dependencias nuevas.
-- [ ] **Probado en un celular real:** al importar el evento aparece a las 19:00 de domingo a jueves y suena o notifica. Para no esperar hasta la noche, cambiar la hora del evento a unos minutos más adelante y comprobar que avisa.
+- [ ] El `.ics` se genera sin errores y pasa una revisión básica (líneas, `\r\n`, `UID`, `RRULE`, y que `DTSTART` caiga siempre de domingo a jueves y no antes de hoy, con fechas de todos los días de la semana). Un pequeño script de Node que lo genere y compruebe estas cosas, en `scripts/check-ics.mjs`, sin dependencias nuevas.
+- [ ] **Probado en un celular real:** al importar el evento aparece a las 19:00 de domingo a jueves (sin ningún evento suelto el día de hoy si es viernes o sábado) y suena o notifica, con el aviso "a la hora del evento". Para no esperar hasta la noche, cambiar la hora del evento a unos minutos más adelante y comprobar que avisa.
 - [ ] Importarlo dos veces no crea duplicados.
 - [ ] Los botones se ven bien a 360 px y miden al menos 44 px.
 - [ ] La tarjeta no tapa la checklist ni empuja las tareas fuera de la pantalla.
