@@ -491,7 +491,10 @@ summary:focus-visible {
   background: #fff;
 }
 
-.field [aria-invalid="true"] {
+/* Misma especificidad que las reglas de arriba y va después, así el borde rojo
+   gana también en el campo Ramo (input de texto), no solo en "Qué piden". */
+.field input[aria-invalid="true"],
+.field textarea[aria-invalid="true"] {
   border-color: var(--danger);
 }
 
