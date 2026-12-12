@@ -144,7 +144,7 @@ export default function AddScreen({ tasks, hoy, objetivo, onSave }: Props) {
             </button>
             <input
               type="date"
-              className="date-input"
+              className={"date-input" + (due !== objetivo ? " is-active" : "")}
               aria-label="Elegir otra fecha"
               value={due}
               min={hoy}
