@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc && vite build",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "check:ics": "node scripts/check-ics.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
