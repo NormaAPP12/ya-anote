@@ -47,6 +47,31 @@ export function saveTasks(tasks: Task[]): boolean {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Recordatorio de las 19:00: solo recordamos QUE YA SE OFRECIÓ (no si la persona
+// lo guardó de verdad: eso el navegador no lo puede saber). Guardamos la fecha
+// local en que se tocó un botón. Con eso, las visitas siguientes muestran la
+// tarjeta en versión compacta.
+const KEY_RECORDATORIO = "yaanote.recordatorio";
+
+/** ¿Ya se ofreció el recordatorio en este celular? */
+export function loadReminderOffered(): boolean {
+  try {
+    return isDateString(localStorage.getItem(KEY_RECORDATORIO));
+  } catch {
+    return false;
+  }
+}
+
+/** Anota que el recordatorio ya se ofreció (con la fecha local de hoy). */
+export function saveReminderOffered(hoy: string): void {
+  try {
+    localStorage.setItem(KEY_RECORDATORIO, hoy);
+  } catch {
+    // Si no se puede guardar, no pasa nada: la tarjeta seguirá mostrándose completa.
+  }
+}
+
 /** Crea un id único. Usa crypto.randomUUID si existe; si no, una alternativa simple. */
 export function newId(): string {
   try {

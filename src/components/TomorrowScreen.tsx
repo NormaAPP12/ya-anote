@@ -2,6 +2,7 @@
 
 import { addDays, formatLong } from "../dates";
 import { TYPES, type Task } from "../types";
+import ReminderCard from "./ReminderCard";
 import TaskItem from "./TaskItem";
 
 interface Props {
@@ -71,6 +72,7 @@ export default function TomorrowScreen({ tasks, hoy, objetivo, onToggle, onDelet
           {hechas === delDia.length && (
             <p className="congrats">🎉 ¡Todo listo para {esLunes ? "el lunes" : "mañana"}! Descansa tranquilo.</p>
           )}
+          <ReminderCard hoy={hoy} />
           {ramos.map((r) => (
             <div className="card" key={r.nombre}>
               <h2 className="card__subject">{r.nombre}</h2>
@@ -95,6 +97,9 @@ export default function TomorrowScreen({ tasks, hoy, objetivo, onToggle, onDelet
           </button>
         </div>
       )}
+
+      {/* En el estado vacío va debajo de los botones (ver docs/capa-2.md). */}
+      {delDia.length === 0 && <ReminderCard hoy={hoy} />}
 
       {masAdelante.length > 0 && (
         <details className="later">
