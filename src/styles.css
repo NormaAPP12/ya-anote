@@ -1,14 +1,17 @@
 /* Colores y medidas de Ya Anoté. Cambiar aquí cambia toda la app. */
 :root {
   --yellow: #ffd84d;
+  --yellow-soft: #fff0b3;
   --navy: #1b1f3b;
   --cream: #fff8e7;
   --paper: #ffffff;
-  --muted: #6b6f8a;
+  --muted: #5d6180;
   --line: #eadfc2;
   --ok: #2e9e6b;
-  --danger: #d64545;
+  --danger: #c93b3b;
   --radius: 18px;
+  --tap: 44px; /* tamaño mínimo de cualquier zona táctil */
+  --nav-h: 64px;
 }
 
 * {
@@ -23,48 +26,585 @@ body {
 
 body {
   font-family: "Nunito", ui-rounded, system-ui, -apple-system, sans-serif;
-  background: var(--cream);
   color: var(--navy);
   min-height: 100dvh;
   -webkit-tap-highlight-color: transparent;
+  /* Fondo de cuaderno: crema con renglones muy suaves. */
+  background-color: var(--cream);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    rgba(27, 31, 59, 0.05) 31px,
+    rgba(27, 31, 59, 0.05) 32px
+  );
 }
 
-.shell {
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+/* ---------- Estructura general: contenido centrado, máx. 480px ---------- */
+.app {
   min-height: 100dvh;
+}
+
+.header {
+  background: var(--yellow);
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 3px solid var(--navy);
+}
+
+.header__inner {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header__icon {
+  border-radius: 10px;
+}
+
+.header__name {
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.main {
+  max-width: 480px;
+  margin: 0 auto;
+  /* Espacio abajo para que la barra fija no tape el final. */
+  padding: 20px 16px calc(var(--nav-h) + 32px + env(safe-area-inset-bottom));
+}
+
+.title {
+  font-size: 1.8rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.subtitle {
+  margin: 2px 0 16px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+
+/* ---------- Tarjetas "hoja de cuaderno" ---------- */
+.card {
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 14px 6px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 0 var(--line);
+}
+
+.card__subject {
+  display: inline;
+  font-size: 1.2rem;
+  font-weight: 800;
+  /* Efecto "resaltador" amarillo bajo el nombre del ramo. */
+  background: linear-gradient(transparent 55%, var(--yellow) 55%);
+  padding: 0 4px;
+  margin-left: -4px;
+}
+
+.card > .card__subject {
+  display: inline-block;
+  margin-bottom: 4px;
+}
+
+/* ---------- Lista de tareas ---------- */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.task {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 0;
+  border-top: 1px dashed var(--line);
+  min-height: 56px;
+}
+
+.card > .list > .task:first-child,
+.alert .list > .task:first-child {
+  border-top: 0;
+}
+
+.task__body {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 4px 8px 6px;
+}
+
+.task__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.task__date {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.task__what {
+  font-size: 1.02rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.task--done .task__what {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.task--done .task__body {
+  opacity: 0.55;
+}
+
+/* Casilla: la zona táctil es de 44×44 aunque el cuadrito se vea más chico. */
+.check {
+  position: relative;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  display: grid;
+  place-items: center;
+}
+
+.check input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.check__box {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 2.5px solid var(--navy);
+  background: var(--paper);
+  display: grid;
+  place-items: center;
+  transition: background 0.12s;
+}
+
+.check input:checked + .check__box {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.check input:checked + .check__box::after {
+  content: "";
+  width: 7px;
+  height: 13px;
+  border: solid #fff;
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+.check input:focus-visible + .check__box,
+.icon-btn:focus-visible,
+.btn:focus-visible,
+.chip:focus-visible,
+.nav__btn:focus-visible,
+.btn-small:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}
+
+/* Etiquetas de tipo, con color. */
+.tag {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+
+.tag--prueba {
+  background: #ffd9d9;
+  color: #9b1c1c;
+}
+
+.tag--tarea {
+  background: #d9e6ff;
+  color: #1f3f99;
+}
+
+.tag--material {
+  background: #d6f2e3;
+  color: #17603f;
+}
+
+/* Botones chicos dentro de las filas. */
+.icon-btn {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.icon-btn:active {
+  background: var(--yellow-soft);
+}
+
+.confirm {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.btn-small {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: var(--paper);
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.btn-small--danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+/* ---------- Pantalla Mañana ---------- */
+.counter {
+  display: inline-block;
+  font-weight: 800;
+  background: var(--navy);
+  color: var(--yellow);
+  border-radius: 999px;
+  padding: 6px 14px;
+  margin-bottom: 14px;
+}
+
+.congrats {
+  background: #d6f2e3;
+  color: #17603f;
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-weight: 800;
+  margin-bottom: 14px;
+}
+
+.alert {
+  background: #fff1e0;
+  border: 2px solid #f0a64a;
+  border-radius: var(--radius);
+  padding: 12px 14px 6px;
+  margin-bottom: 16px;
+}
+
+.alert__title {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.alert__text {
+  font-size: 0.92rem;
+  margin: 2px 0 6px;
+}
+
+.alert .task {
+  border-top-color: #f0d3a8;
+}
+
+.empty {
+  text-align: center;
+  padding: 24px 16px 18px;
+}
+
+.empty__emoji {
+  font-size: 2.6rem;
+  margin-bottom: 4px;
+}
+
+.empty__title {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.empty__text {
+  color: var(--muted);
+  margin: 4px 0 16px;
+}
+
+.later {
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 14px 6px;
+  margin-bottom: 14px;
+}
+
+.later summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+
+.later summary::-webkit-details-marker {
+  display: none;
+}
+
+.later summary::before {
+  content: "▸";
+  transition: transform 0.12s;
+}
+
+.later[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.later__count {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-top: 22px;
+  line-height: 1.5;
+}
+
+/* ---------- Botones grandes ---------- */
+.btn {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  border-radius: 14px;
+  border: 2px solid var(--navy);
+  font-weight: 800;
+  font-size: 1.05rem;
+  margin-bottom: 10px;
+}
+
+.btn--primary {
+  background: var(--yellow);
+  box-shadow: 0 3px 0 var(--navy);
+}
+
+.btn--primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--navy);
+}
+
+.btn--ghost {
+  background: var(--paper);
+}
+
+.btn--big {
+  min-height: 58px;
+  font-size: 1.2rem;
+  margin: 8px 0 12px;
+}
+
+/* ---------- Formulario Agregar ---------- */
+.form {
+  padding: 16px 16px 8px;
+}
+
+.field {
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+  min-width: 0;
+}
+
+.field label,
+.field legend {
+  display: block;
+  font-weight: 800;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.field input[type="text"],
+.field textarea,
+.date-input {
+  width: 100%;
+  min-height: 48px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--cream);
+  font-size: 1rem; /* 16px o más: evita que el iPhone haga zoom al escribir */
+}
+
+.field textarea {
+  resize: vertical;
+  line-height: 1.35;
+}
+
+.field input:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--navy);
+  background: #fff;
+}
+
+.field [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 700;
+  font-size: 0.92rem;
+  margin-top: 6px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  background: var(--paper);
+  font-weight: 800;
+}
+
+.chip.is-active {
+  border-color: var(--navy);
+  background: var(--yellow);
+}
+
+.chip--prueba.is-active {
+  background: #ffd9d9;
+}
+
+.chip--tarea.is-active {
+  background: #d9e6ff;
+}
+
+.chip--material.is-active {
+  background: #d6f2e3;
+}
+
+.date-input {
+  width: auto;
+  flex: 1;
+  min-width: 150px;
+}
+
+/* ---------- Aviso breve ("Anotado ✓") ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  background: var(--navy);
+  color: #fff;
+  font-weight: 800;
+  padding: 12px 22px;
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(27, 31, 59, 0.3);
+  z-index: 20;
+  animation: subir 0.18s ease-out;
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+/* ---------- Barra inferior fija ---------- */
+.nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--paper);
+  border-top: 3px solid var(--navy);
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 10;
+}
+
+.nav__inner {
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+}
+
+.nav__btn {
+  flex: 1;
+  min-height: var(--nav-h);
+  border: 0;
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  padding: 24px;
-  gap: 4px;
-}
-
-.logo {
-  width: 88px;
-  height: 88px;
-  border-radius: 24px;
-  background: var(--yellow);
-  display: grid;
-  place-items: center;
-  font-size: 52px;
+  gap: 2px;
   font-weight: 800;
-  margin-bottom: 12px;
-}
-
-h1 {
-  margin: 0;
-  font-size: 2.4rem;
-  font-weight: 800;
-}
-
-.tagline {
-  margin: 0;
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
-.soon {
-  margin-top: 24px;
+  font-size: 0.9rem;
   color: var(--muted);
+}
+
+.nav__btn.is-active {
+  color: var(--navy);
+  background: var(--yellow-soft);
+  box-shadow: inset 0 4px 0 var(--yellow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
