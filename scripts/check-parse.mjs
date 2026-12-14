@@ -232,7 +232,7 @@ await prueba("no_entendi: el modelo devuelve todo null", async () => {
   const { res, json, texto } = await conGemini(() => geminiOk('{"subject":null,"what":null,"type":null,"due":null}'));
   formaValida(json, texto);
   assert.deepEqual(json, { ok: false, error: "no_entendi" });
-  assert.equal(res.status, 422);
+  assert.equal(res.status, 200);
 });
 
 await prueba("no_entendi: Gemini bloquea el mensaje (sin candidatos)", async () => {
@@ -251,7 +251,7 @@ await prueba("cuota agotada (429) → cuota", async () => {
   const { res, json, texto } = await conGemini(() => new Response(JSON.stringify({ error: { message: "Quota exceeded for project 123456" } }), { status: 429 }));
   formaValida(json, texto);
   assert.deepEqual(json, { ok: false, error: "cuota" });
-  assert.equal(res.status, 429);
+  assert.equal(res.status, 200);
   assert.ok(!texto.includes("123456"), "no se filtra el texto de error de Google");
 });
 
@@ -259,7 +259,7 @@ await prueba("sin clave en el servidor → sin_clave (y no llama a Gemini)", asy
   const { res, json, texto, llamadas } = await conGemini(() => geminiOk("{}"), peticion(), { clave: null });
   formaValida(json, texto);
   assert.deepEqual(json, { ok: false, error: "sin_clave" });
-  assert.equal(res.status, 503);
+  assert.equal(res.status, 200);
   assert.equal(llamadas.length, 0);
 });
 

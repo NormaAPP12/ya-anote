@@ -34,7 +34,12 @@ function responder(cuerpo: { ok: true; task: ParsedTask } | { ok: false; error: 
   });
 }
 
+// Errores "normales" de la IA (cuota, no entendió, caída de Google…) se responden con
+// estado 200 y { ok: false, error }: la app los maneja con un mensaje amable, y así el
+// navegador no los marca como errores rojos en la consola. Solo las peticiones mal hechas
+// (método, origen o datos inválidos) usan 400, 403 o 405.
 const fallar = (error: ErrorCode, status: number) => responder({ ok: false, error }, status);
+const fallarIa = (error: ErrorCode) => fallar(error, 200);
 
 /** ¿La petición viene de este mismo sitio? Si no, otra página estaría gastando nuestra cuota. */
 function esMismoSitio(request: Request): boolean {
@@ -115,7 +120,7 @@ export default {
 
     // --- 2. La clave solo existe en el servidor ---
     const clave = process.env.GEMINI_API_KEY;
-    if (!clave) return fallar("sin_clave", 503);
+    if (!clave) return fallarIa("sin_clave");
     const modelo = process.env.GEMINI_MODEL || MODELO_POR_DEFECTO;
 
     // --- 3. Llamar a Gemini (con tiempo máximo) ---
@@ -146,7 +151,7 @@ export default {
       });
     } catch {
       // Sin internet en el servidor, o se pasó de los 8 segundos.
-      return fallar("fallo", 502);
+      return fallarIa("fallo");
     } finally {
       clearTimeout(reloj);
     }
@@ -154,9 +159,9 @@ export default {
     if (!respuesta.ok) {
       // Solo miramos el número de estado; el texto de error de Google no sale de aquí.
       console.error("parse: Gemini respondió con estado", respuesta.status);
-      if (respuesta.status === 429) return fallar("cuota", 429);
-      if (respuesta.status === 401 || respuesta.status === 403) return fallar("sin_clave", 503);
-      return fallar("fallo", 502);
+      if (respuesta.status === 429) return fallarIa("cuota");
+      if (respuesta.status === 401 || respuesta.status === 403) return fallarIa("sin_clave");
+      return fallarIa("fallo");
     }
 
     // --- 4. Validar lo que dijo el modelo (no confiamos en él) ---
@@ -164,22 +169,22 @@ export default {
     try {
       datos = await respuesta.json();
     } catch {
-      return fallar("fallo", 502);
+      return fallarIa("fallo");
     }
     const textoModelo = textoDeGemini(datos);
     // Sin texto: Gemini bloqueó el mensaje o no devolvió nada.
-    if (!textoModelo) return fallar("no_entendi", 422);
+    if (!textoModelo) return fallarIa("no_entendi");
 
     let crudoModelo: unknown;
     try {
       crudoModelo = JSON.parse(textoModelo);
     } catch {
-      return fallar("fallo", 502);
+      return fallarIa("fallo");
     }
 
     const task = normalizeParsed(crudoModelo, hoy);
     // Si no se rescató nada útil, es mejor decir "no entendí" que rellenar con vacíos.
-    if (!task.subject && !task.what && !task.type && !task.due) return fallar("no_entendi", 422);
+    if (!task.subject && !task.what && !task.type && !task.due) return fallarIa("no_entendi");
     return responder({ ok: true, task }, 200);
   },
 };

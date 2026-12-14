@@ -1,6 +1,7 @@
 // Pantalla "Agregar": formulario corto para anotar lo que piden.
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { askAi, type AiError } from "../aiClient";
 import { dayName, formatLong } from "../dates";
 import { TYPE_LABEL, TYPES, type Task, type TaskType } from "../types";
 
@@ -20,6 +21,17 @@ const RAMOS_BASE = [
   "Filosofía",
 ];
 
+const MAX_QUICK = 300; // mismo tope que valida el servidor
+
+// Mensajes amables cuando la IA no puede. En todos, el formulario de abajo sigue funcionando.
+const MENSAJE_ERROR: Record<AiError, string> = {
+  sin_clave: "La IA no está disponible ahora. Llénalo a mano, ahí abajo.",
+  cuota: "Hoy se acabó el cupo gratis de la IA. Llénalo a mano, ahí abajo.",
+  no_entendi: "No entendí ese mensaje. Prueba con otras palabras o llénalo a mano.",
+  fallo: "No pude ordenarlo ahora, llénalo a mano.",
+  sin_red: "No pude conectarme. Revisa tu internet o llénalo a mano.",
+};
+
 interface Props {
   tasks: Task[];
   hoy: string;
@@ -35,6 +47,17 @@ export default function AddScreen({ tasks, hoy, objetivo, onSave }: Props) {
   const [fechaElegida, setFechaElegida] = useState<string | null>(null);
   const [errores, setErrores] = useState<{ subject?: string; what?: string }>({});
 
+  // --- "Escríbelo rápido" (IA) ---
+  const [quick, setQuick] = useState("");
+  const [ordenando, setOrdenando] = useState(false);
+  const [errorIa, setErrorIa] = useState<string | null>(null);
+  // Qué datos no encontró la IA (para avisar "elígela tú"). null = no se usó la IA.
+  const [faltantes, setFaltantes] = useState<string[] | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Si la persona cambia de pantalla mientras la IA piensa, se corta la espera.
+  const cortarIa = useRef<AbortController | null>(null);
+  useEffect(() => () => cortarIa.current?.abort(), []);
+
   const due = fechaElegida ?? objetivo;
   const nombreBoton = dayName(objetivo) === "lunes" ? "Lunes" : "Mañana";
 
@@ -46,6 +69,57 @@ export default function AddScreen({ tasks, hoy, objetivo, onSave }: Props) {
     if (!vistos.has(clave)) {
       vistos.add(clave);
       sugerencias.push(r);
+    }
+  }
+
+  // Pide a la IA que ordene la línea y RELLENA el formulario. No anota nada sola:
+  // la persona revisa los campos y toca "Anotar".
+  async function ordenar() {
+    if (ordenando) return;
+    const texto = quick.trim();
+    setErrorIa(null);
+    setFaltantes(null);
+    if (!texto) {
+      setErrorIa("Escribe primero lo que te pidieron.");
+      return;
+    }
+
+    setOrdenando(true);
+    cortarIa.current = new AbortController();
+    const respuesta = await askAi(texto, hoy, cortarIa.current.signal);
+    if (cortarIa.current.signal.aborted) return; // la pantalla ya se cerró
+    setOrdenando(false);
+
+    if (!respuesta.ok) {
+      setErrorIa(MENSAJE_ERROR[respuesta.error]);
+      return;
+    }
+
+    const t = respuesta.task;
+    // Lo que la IA no supo queda vacío o con el valor de siempre (tarea, próximo día de clases).
+    setSubject(t.subject ?? "");
+    setWhat(t.what ?? "");
+    setType(t.type ?? "tarea");
+    setFechaElegida(t.due && t.due !== objetivo ? t.due : null);
+    setErrores({});
+
+    const falta: string[] = [];
+    if (!t.subject) falta.push("No encontré el ramo: escríbelo tú.");
+    if (!t.what) falta.push("No encontré qué piden: escríbelo tú.");
+    if (!t.type) falta.push("No supe si es prueba, tarea o material: elígelo tú.");
+    if (!t.due) falta.push("No encontré la fecha: elígela tú.");
+    setFaltantes(falta);
+
+    // En pantallas chicas el formulario queda bajo la tarjeta: lo mostramos ya rellenado.
+    const sinMovimiento = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    formRef.current?.scrollIntoView({ behavior: sinMovimiento ? "auto" : "smooth", block: "start" });
+  }
+
+  // Enter ordena (como un buscador); Shift+Enter hace un salto de línea.
+  function alTeclear(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void ordenar();
     }
   }
 
@@ -63,6 +137,9 @@ export default function AddScreen({ tasks, hoy, objetivo, onSave }: Props) {
     setWhat("");
     setType("tarea");
     setFechaElegida(null);
+    setQuick("");
+    setErrorIa(null);
+    setFaltantes(null);
   }
 
   return (
@@ -70,7 +147,50 @@ export default function AddScreen({ tasks, hoy, objetivo, onSave }: Props) {
       <h1 className="title">Anotar algo</h1>
       <p className="subtitle">Lo que piden hoy, listo para mañana.</p>
 
-      <form className="card form" onSubmit={enviar} noValidate>
+      <div className="card quick">
+        <label className="quick__title" htmlFor="rapido">
+          Escríbelo rápido
+        </label>
+        <textarea
+          id="rapido"
+          className="quick__input"
+          rows={2}
+          maxLength={MAX_QUICK}
+          value={quick}
+          onChange={(e) => setQuick(e.target.value)}
+          onKeyDown={alTeclear}
+          enterKeyHint="send"
+          placeholder="Ej: mañana prueba de química, unidad 3"
+          aria-describedby="rapido-nota"
+          disabled={ordenando}
+        />
+        <div className="quick__row">
+          <span className="quick__count" aria-hidden="true">
+            {quick.length}/{MAX_QUICK}
+          </span>
+          <button type="button" className="btn btn--primary quick__btn" onClick={() => void ordenar()} disabled={ordenando}>
+            {ordenando ? "Ordenando…" : "Ordenar"}
+          </button>
+        </div>
+        <p className="quick__note" id="rapido-nota">
+          El texto se envía a Google para ordenarlo. No escribas nombres ni datos personales.
+        </p>
+        {/* Aviso de error: aparece solo cuando algo falla y nunca bloquea el formulario. */}
+        <p className="error quick__error" role="alert" hidden={!errorIa}>
+          {errorIa}
+        </p>
+      </div>
+
+      <form className="card form" onSubmit={enviar} noValidate ref={formRef}>
+        {faltantes && (
+          <div className="ai-review" role="status">
+            <strong>Revisa los datos antes de anotar</strong>
+            {faltantes.map((f) => (
+              <span key={f}>{f}</span>
+            ))}
+          </div>
+        )}
+
         <div className="field">
           <label htmlFor="ramo">Ramo</label>
           <input
