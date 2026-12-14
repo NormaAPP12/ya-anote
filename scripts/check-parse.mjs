@@ -142,6 +142,17 @@ const ORIGEN = "https://ya-anote.example";
 const fetchReal = globalThis.fetch;
 const errorReal = console.error;
 const logReal = console.log;
+// El servidor espera 800 ms antes de reintentar. Para que las pruebas no esperen de verdad,
+// esa pausa se acorta a 1 ms; se anota cuánto se pidió esperar para poder comprobarlo.
+const setTimeoutReal = globalThis.setTimeout;
+const esperasPedidas = [];
+globalThis.setTimeout = (fn, ms, ...resto) => {
+  if (ms === 800) {
+    esperasPedidas.push(ms);
+    return setTimeoutReal(fn, 1, ...resto);
+  }
+  return setTimeoutReal(fn, ms, ...resto);
+};
 console.error = () => {}; // el servidor avisa el número de estado; aquí lo callamos para no ensuciar la salida
 
 /** Crea una petición como la que haría la app. */
@@ -286,6 +297,83 @@ await prueba("Gemini responde 500 → fallo, sin detalles", async () => {
   assert.ok(!texto.includes("secret"));
 });
 
+await prueba("reintento: 503 y luego éxito → ok:true (2 llamadas, pausa de ~800 ms)", async () => {
+  for (const estado of [503, 500]) {
+    esperasPedidas.length = 0;
+    let n = 0;
+    const { res, json, texto, llamadas } = await conGemini(() =>
+      ++n === 1 ? new Response("{}", { status: estado }) : geminiOk('{"subject":"Química","what":"Prueba unidad 3","type":"prueba","due":"2026-12-15"}'),
+    );
+    formaValida(json, texto);
+    assert.equal(res.status, 200);
+    assert.deepEqual(json, { ok: true, task: { subject: "Química", what: "Prueba unidad 3", type: "prueba", due: "2026-12-15" } });
+    assert.equal(llamadas.length, 2, `con ${estado}`);
+    assert.deepEqual(esperasPedidas, [800]);
+  }
+});
+
+await prueba("reintento: 503 dos veces → fallo, y solo UN reintento (2 llamadas, no 3)", async () => {
+  const { json, texto, llamadas } = await conGemini(() => new Response("{}", { status: 503 }));
+  formaValida(json, texto);
+  assert.deepEqual(json, { ok: false, error: "fallo" });
+  assert.equal(llamadas.length, 2);
+});
+
+await prueba("sin reintento: 429 → cuota (1 llamada)", async () => {
+  esperasPedidas.length = 0;
+  const { json, texto, llamadas } = await conGemini(() => new Response("{}", { status: 429 }));
+  formaValida(json, texto);
+  assert.deepEqual(json, { ok: false, error: "cuota" });
+  assert.equal(llamadas.length, 1);
+  assert.deepEqual(esperasPedidas, []);
+});
+
+await prueba("sin reintento: 400, 401 y 403 (1 llamada cada uno)", async () => {
+  for (const [estado, esperado] of [[400, "fallo"], [401, "sin_clave"], [403, "sin_clave"]]) {
+    const { json, texto, llamadas } = await conGemini(() => new Response("{}", { status: estado }));
+    formaValida(json, texto);
+    assert.equal(json.error, esperado, `con ${estado}`);
+    assert.equal(llamadas.length, 1, `con ${estado}`);
+  }
+});
+
+await prueba("sin reintento si ya pasaron ~6 s: 503 lento → fallo (1 llamada)", async () => {
+  // Reloj falso: el primer intento "tarda" 7 segundos antes de devolver 503.
+  const dateNowReal = Date.now;
+  let ahora = 1_000_000;
+  Date.now = () => ahora;
+  try {
+    const { json, texto, llamadas } = await conGemini(() => {
+      ahora += 7000;
+      return new Response("{}", { status: 503 });
+    });
+    formaValida(json, texto);
+    assert.deepEqual(json, { ok: false, error: "fallo" });
+    assert.equal(llamadas.length, 1);
+  } finally {
+    Date.now = dateNowReal;
+  }
+});
+
+await prueba("tope total: 503 y el reintento nunca responde → se corta con el mismo reloj de 8 s → fallo", async () => {
+  const setReal = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...resto) => setReal(fn, ms >= 8000 ? 20 : ms, ...resto);
+  let n = 0;
+  try {
+    const { json, texto, llamadas } = await conGemini(
+      (_url, init) =>
+        ++n === 1
+          ? new Response("{}", { status: 503 })
+          : new Promise((_, rechazar) => init.signal.addEventListener("abort", () => rechazar(new DOMException("aborted", "AbortError")))),
+    );
+    formaValida(json, texto);
+    assert.deepEqual(json, { ok: false, error: "fallo" });
+    assert.equal(llamadas.length, 2);
+  } finally {
+    globalThis.setTimeout = setReal;
+  }
+});
+
 await prueba("Gemini responde algo que no es JSON → fallo", async () => {
   const { json, texto } = await conGemini(() => geminiOk("esto no es json"));
   formaValida(json, texto);
@@ -372,6 +460,7 @@ await prueba("el texto de la persona no se imprime en el registro", async () => 
   assert.ok(!impreso.join("\n").includes("SECRETO-DEL-ALUMNO"));
 });
 
+globalThis.setTimeout = setTimeoutReal;
 console.error = errorReal;
 console.log = logReal;
 delete process.env.GEMINI_API_KEY;

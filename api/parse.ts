@@ -24,7 +24,9 @@ type ErrorCode = "sin_clave" | "cuota" | "no_entendi" | "fallo";
 const MODELO_POR_DEFECTO = "gemini-3.1-flash-lite";
 const MAX_TEXTO = 300; // mismo tope que el cuadro de texto de la app
 const MAX_BODY = 2000; // bytes: un JSON legítimo pesa mucho menos que esto
-const TIEMPO_MAX_MS = 8000; // si Gemini no responde en 8 s, seguimos a mano
+const TIEMPO_MAX_MS = 8000; // tope TOTAL de la petición (los dos intentos juntos): pasado esto, seguimos a mano
+const REINTENTO_ESPERA_MS = 800; // pausa antes de volver a intentar
+const REINTENTO_LIMITE_MS = 6000; // solo se reintenta si hasta ahora ha pasado menos que esto
 
 /** Arma la respuesta JSON. "no-store" evita que algo quede guardado en cachés. */
 function responder(cuerpo: { ok: true; task: ParsedTask } | { ok: false; error: ErrorCode }, status: number): Response {
@@ -40,6 +42,18 @@ function responder(cuerpo: { ok: true; task: ParsedTask } | { ok: false; error: 
 // (método, origen o datos inválidos) usan 400, 403 o 405.
 const fallar = (error: ErrorCode, status: number) => responder({ ok: false, error }, status);
 const fallarIa = (error: ErrorCode) => fallar(error, 200);
+
+/** Espera un rato, pero se corta de inmediato si se acaba el tiempo total (señal de aborto). */
+function esperar(ms: number, senal: AbortSignal): Promise<void> {
+  return new Promise((resolver, rechazar) => {
+    if (senal.aborted) return rechazar(new Error("tiempo agotado"));
+    const id = setTimeout(resolver, ms);
+    senal.addEventListener("abort", () => {
+      clearTimeout(id);
+      rechazar(new Error("tiempo agotado"));
+    });
+  });
+}
 
 /** ¿La petición viene de este mismo sitio? Si no, otra página estaría gastando nuestra cuota. */
 function esMismoSitio(request: Request): boolean {
@@ -124,11 +138,13 @@ export default {
     const modelo = process.env.GEMINI_MODEL || MODELO_POR_DEFECTO;
 
     // --- 3. Llamar a Gemini (con tiempo máximo) ---
+    // Un solo reloj de 8 s cubre TODO: el primer intento, la pausa y el reintento.
+    const inicio = Date.now();
     const corte = new AbortController();
     const reloj = setTimeout(() => corte.abort(), TIEMPO_MAX_MS);
-    let respuesta: Response;
-    try {
-      respuesta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+
+    const pedirAGemini = () =>
+      fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
         method: "POST",
         signal: corte.signal,
         headers: {
@@ -149,6 +165,19 @@ export default {
           },
         }),
       });
+
+    let respuesta: Response;
+    try {
+      respuesta = await pedirAGemini();
+      // 500 y 503 suelen ser fallos pasajeros de Google ("modelo sobrecargado"): vale la pena
+      // un segundo intento. Solo UNO, y solo si queda tiempo. Con 429 (cuota), 400, 401 o 403
+      // reintentar no sirve (daría lo mismo y gastaría cuota), así que no se hace.
+      if ((respuesta.status === 500 || respuesta.status === 503) && Date.now() - inicio < REINTENTO_LIMITE_MS) {
+        console.error("parse: Gemini respondió con estado", respuesta.status, "(reintento)");
+        void respuesta.body?.cancel(); // no necesitamos el cuerpo del primer intento
+        await esperar(REINTENTO_ESPERA_MS, corte.signal);
+        respuesta = await pedirAGemini();
+      }
     } catch {
       // Sin internet en el servidor, o se pasó de los 8 segundos.
       return fallarIa("fallo");
